@@ -1,5 +1,7 @@
 # Social Media Analysis Database
 
+**[Live demo](https://dstorey11.github.io/social-media-analysis-db/)** — interactive, runs in your browser with the project's schema and sample data.
+
 A relational database and Flask web application for storing text-based social media posts and managing research projects that analyze them. Built as a graduate database systems project (SMU CS 7330), developed with AI assistance (Anthropic's Claude) and reviewed/validated by me.
 
 ## What it does
@@ -36,7 +38,7 @@ A relational database and Flask web application for storing text-based social me
    pip install -r requirements.txt
    python app.py
    ```
-4. Open http://127.0.0.1:5000
+4. Open http://127.0.0.1:5000 in a browser on the machine running the app (local address; works only where the app is running)
 
 ## Schema highlights
 

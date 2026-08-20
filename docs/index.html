@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Social Media Analysis Database — Live Demo</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>
+  body { background: #f8f9fa; }
+  .demo-banner { font-size: .9rem; }
+  table { font-size: .85rem; }
+  #sqlbox { font-family: monospace; }
+</style>
+</head>
+<body>
+<nav class="navbar navbar-dark bg-dark mb-3">
+  <div class="container">
+    <span class="navbar-brand">Social Media Analysis DB — Live Demo</span>
+    <a class="btn btn-outline-light btn-sm" href="https://github.com/dstorey11/social-media-analysis-db">View code on GitHub</a>
+  </div>
+</nav>
+<div class="container pb-5">
+  <div class="alert alert-info demo-banner">
+    This demo runs the project's actual schema and seed data in your browser using SQLite (sql.js).
+    The full application uses MySQL and Flask; see the repository for the production code.
+  </div>
+
+  <ul class="nav nav-tabs mb-3" id="tabs">
+    <li class="nav-item"><a class="nav-link active" data-t="posts" href="#">Posts</a></li>
+    <li class="nav-item"><a class="nav-link" data-t="users" href="#">Users</a></li>
+    <li class="nav-item"><a class="nav-link" data-t="projects" href="#">Projects</a></li>
+    <li class="nav-item"><a class="nav-link" data-t="experiment" href="#">Experiment Results</a></li>
+    <li class="nav-item"><a class="nav-link" data-t="sql" href="#">Run SQL</a></li>
+  </ul>
+
+  <div id="loading" class="text-muted">Loading database engine…</div>
+
+  <div id="pane-posts" class="pane d-none">
+    <div class="row g-2 mb-3">
+      <div class="col-auto"><select id="f-platform" class="form-select form-select-sm"><option value="">All platforms</option></select></div>
+      <div class="col-auto"><input id="f-user" class="form-control form-control-sm" placeholder="Username"></div>
+      <div class="col-auto"><button id="f-go" class="btn btn-primary btn-sm">Filter</button></div>
+    </div>
+    <div id="out-posts"></div>
+  </div>
+
+  <div id="pane-users" class="pane d-none"><div id="out-users"></div></div>
+  <div id="pane-projects" class="pane d-none"><div id="out-projects"></div></div>
+
+  <div id="pane-experiment" class="pane d-none">
+    <div class="row g-2 mb-3">
+      <div class="col-auto"><select id="e-project" class="form-select form-select-sm"></select></div>
+      <div class="col-auto"><button id="e-go" class="btn btn-primary btn-sm">View results</button></div>
+    </div>
+    <div id="out-exp"></div>
+  </div>
+
+  <div id="pane-sql" class="pane d-none">
+    <p class="text-muted small">Try your own SELECT against the schema. Example:
+      <code>SELECT media_name, COUNT(*) n FROM Post GROUP BY media_name;</code></p>
+    <textarea id="sqlbox" class="form-control mb-2" rows="4">SELECT p.post_id, p.username, p.media_name, substr(p.content,1,50) AS preview, p.likes
+FROM Post p ORDER BY p.likes DESC LIMIT 5;</textarea>
+    <button id="sql-go" class="btn btn-primary btn-sm mb-3">Run query</button>
+    <div id="out-sql"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.js"></script>
+<script>
+const SCHEMA = `
+CREATE TABLE SocialMedia (name TEXT PRIMARY KEY);
+CREATE TABLE Person (person_id INTEGER PRIMARY KEY, full_name TEXT);
+CREATE TABLE SocialMediaUser (
+  username TEXT NOT NULL, media_name TEXT NOT NULL,
+  first_name TEXT, last_name TEXT, country_birth TEXT, country_residence TEXT,
+  age INTEGER CHECK (age >= 0), gender TEXT, verified INTEGER, person_id INTEGER,
+  PRIMARY KEY (username, media_name),
+  FOREIGN KEY (media_name) REFERENCES SocialMedia(name),
+  FOREIGN KEY (person_id) REFERENCES Person(person_id));
+CREATE TABLE Post (
+  post_id INTEGER PRIMARY KEY,
+  username TEXT NOT NULL, media_name TEXT NOT NULL, posted_at TEXT NOT NULL,
+  content TEXT NOT NULL, city TEXT, state TEXT, country TEXT,
+  likes INTEGER DEFAULT 0 CHECK (likes >= 0),
+  dislikes INTEGER DEFAULT 0 CHECK (dislikes >= 0),
+  has_multimedia INTEGER DEFAULT 0,
+  UNIQUE (username, media_name, posted_at),
+  FOREIGN KEY (username, media_name) REFERENCES SocialMediaUser(username, media_name));
+CREATE TABLE Institute (name TEXT PRIMARY KEY);
+CREATE TABLE Project (
+  project_name TEXT PRIMARY KEY, manager_first TEXT, manager_last TEXT,
+  institute_name TEXT NOT NULL, start_date TEXT, end_date TEXT,
+  FOREIGN KEY (institute_name) REFERENCES Institute(name));
+CREATE TABLE ProjectField (
+  project_name TEXT NOT NULL, field_name TEXT NOT NULL,
+  PRIMARY KEY (project_name, field_name),
+  FOREIGN KEY (project_name) REFERENCES Project(project_name));
+CREATE TABLE ProjectPost (
+  project_name TEXT NOT NULL, post_id INTEGER NOT NULL,
+  PRIMARY KEY (project_name, post_id),
+  FOREIGN KEY (project_name) REFERENCES Project(project_name),
+  FOREIGN KEY (post_id) REFERENCES Post(post_id));
+CREATE TABLE AnalysisResult (
+  project_name TEXT NOT NULL, post_id INTEGER NOT NULL,
+  field_name TEXT NOT NULL, value TEXT,
+  PRIMARY KEY (project_name, post_id, field_name),
+  FOREIGN KEY (project_name, post_id) REFERENCES ProjectPost(project_name, post_id),
+  FOREIGN KEY (project_name, field_name) REFERENCES ProjectField(project_name, field_name));
+`;
+
+const SEED = `
+INSERT INTO SocialMedia (name) VALUES ('Facebook'),('Instagram'),('Twitter'),('Reddit');
+INSERT INTO Person (full_name) VALUES ('Alice Johnson'),('Bob Rivera');
+INSERT INTO SocialMediaUser VALUES
+ ('alicej','Twitter','Alice','Johnson','USA','USA',34,'F',1,1),
+ ('alice.j','Facebook','Alice','Johnson','USA','USA',34,'F',0,1),
+ ('bobr','Twitter','Bob','Rivera','Mexico','USA',41,'M',0,2),
+ ('bob_riv','Instagram','Bob','Rivera','Mexico','USA',41,'M',1,2),
+ ('shadow99','Reddit',NULL,NULL,NULL,NULL,NULL,NULL,0,NULL),
+ ('newsfan','Reddit','Dana','Lee','USA','Canada',28,'F',0,NULL),
+ ('techguy','Twitter','Sam','Ortiz','USA','USA',30,'M',0,NULL),
+ ('greenmom','Facebook','Priya','Nair','India','USA',45,'F',0,NULL),
+ ('foodie22','Instagram','Ken','Wu','USA','USA',26,'M',0,NULL),
+ ('polwatch','Twitter',NULL,NULL,NULL,'UK',NULL,NULL,1,NULL);
+INSERT INTO Post (username,media_name,posted_at,content,city,state,country,likes,dislikes,has_multimedia) VALUES
+ ('alicej','Twitter','2026-01-05 09:15','The new city budget proposal cuts library funding again. Disappointing.','Dallas','TX','USA',42,3,0),
+ ('alice.j','Facebook','2026-01-05 09:15','Cross-posting: city budget thoughts, longer version here.','Dallas','TX','USA',12,0,0),
+ ('bobr','Twitter','2026-01-06 18:30','Watched the debate last night. Neither side addressed housing costs.','Austin','TX','USA',88,10,0),
+ ('shadow99','Reddit','2026-01-07 22:41','Anyone else notice grocery prices dropping this month?',NULL,NULL,NULL,5,1,0),
+ ('newsfan','Reddit','2026-01-08 07:02','BREAKING: viral post claims the election results were altered. No sources given.',NULL,NULL,'Canada',230,45,0),
+ ('techguy','Twitter','2026-01-09 12:00','New open-source LLM benchmarks out today. Video breakdown: http://example.com/v','San Jose','CA','USA',156,2,1),
+ ('greenmom','Facebook','2026-01-10 15:20','Composting workshop this Saturday at the community garden!','Plano','TX','USA',34,0,0),
+ ('foodie22','Instagram','2026-01-11 19:45','Best tacos in town, hands down. Photo thread: http://example.com/p','Dallas','TX','USA',301,4,1),
+ ('polwatch','Twitter','2026-01-12 08:00','Parliament vote scheduled for Thursday on the data privacy bill.','London',NULL,'UK',77,6,0),
+ ('bobr','Twitter','2026-01-12 20:10','Miracle supplement cures everything, doctors hate it. Obvious scam, reported.','Austin','TX','USA',19,0,0),
+ ('alicej','Twitter','2026-01-13 10:30','School board meeting recap: new STEM funding approved unanimously.','Dallas','TX','USA',55,1,0),
+ ('newsfan','Reddit','2026-01-14 11:11','Long analysis of the new climate report. Numbers are worse than headlines say.',NULL,NULL,'Canada',412,20,0),
+ ('techguy','Twitter','2026-01-15 09:00','Hot take: most AI startups are just prompt wrappers.','San Jose','CA','USA',540,60,0),
+ ('greenmom','Facebook','2026-01-16 14:00','Recycling rules changed this month, here is the updated list.','Plano','TX','USA',28,0,0),
+ ('shadow99','Reddit','2026-01-17 23:59','The moon landing thread got locked again. Mods are hiding something.',NULL,NULL,NULL,8,30,0),
+ ('foodie22','Instagram','2026-01-18 12:30','Meal prep Sunday: five lunches under ten dollars.','Dallas','TX','USA',189,2,0),
+ ('polwatch','Twitter','2026-01-19 16:45','Health ministry quietly edited its vaccine FAQ page. Screenshots attached: http://example.com/s','London',NULL,'UK',96,12,1),
+ ('alicej','Twitter','2026-01-20 08:20','Morning run along the trail. City finally fixed the lights.','Dallas','TX','USA',23,0,0),
+ ('bobr','Twitter','2026-01-21 13:05','Rent went up 12 percent. Something has to give.','Austin','TX','USA',134,3,0),
+ ('techguy','Twitter','2026-01-22 17:40','Benchmarks were wrong, publishing a correction. Always verify.','San Jose','CA','USA',210,1,0);
+INSERT INTO Institute (name) VALUES ('Center for Digital Discourse'),('Applied Media Lab');
+INSERT INTO Project VALUES
+ ('Political Leaning Study','Maria','Chen','Center for Digital Discourse','2026-01-01','2026-06-30'),
+ ('Sentiment and Content Analysis','James','Okafor','Applied Media Lab','2026-01-01',NULL),
+ ('Misinformation Detection Project','Lena','Fischer','Center for Digital Discourse','2026-01-15',NULL);
+INSERT INTO ProjectField VALUES
+ ('Political Leaning Study','political_leaning'),
+ ('Sentiment and Content Analysis','sentiment'),
+ ('Sentiment and Content Analysis','object_count'),
+ ('Misinformation Detection Project','misinformation_flag'),
+ ('Misinformation Detection Project','confidence_score'),
+ ('Misinformation Detection Project','category');
+INSERT INTO ProjectPost VALUES
+ ('Political Leaning Study',1),('Political Leaning Study',3),('Political Leaning Study',9),
+ ('Political Leaning Study',13),('Political Leaning Study',19),
+ ('Sentiment and Content Analysis',1),('Sentiment and Content Analysis',7),
+ ('Sentiment and Content Analysis',8),('Sentiment and Content Analysis',16),
+ ('Sentiment and Content Analysis',18),('Sentiment and Content Analysis',20),
+ ('Misinformation Detection Project',5),('Misinformation Detection Project',6),
+ ('Misinformation Detection Project',11),('Misinformation Detection Project',15),
+ ('Misinformation Detection Project',17);
+INSERT INTO AnalysisResult VALUES
+ ('Political Leaning Study',1,'political_leaning','left'),
+ ('Political Leaning Study',3,'political_leaning','center'),
+ ('Political Leaning Study',9,'political_leaning','center'),
+ ('Political Leaning Study',13,'political_leaning','left'),
+ ('Sentiment and Content Analysis',1,'sentiment','negative'),
+ ('Sentiment and Content Analysis',1,'object_count','2'),
+ ('Sentiment and Content Analysis',7,'sentiment','positive'),
+ ('Sentiment and Content Analysis',8,'sentiment','positive'),
+ ('Sentiment and Content Analysis',8,'object_count','1'),
+ ('Sentiment and Content Analysis',16,'sentiment','positive'),
+ ('Sentiment and Content Analysis',18,'sentiment','positive'),
+ ('Sentiment and Content Analysis',20,'sentiment','neutral'),
+ ('Misinformation Detection Project',5,'misinformation_flag','true'),
+ ('Misinformation Detection Project',5,'confidence_score','0.91'),
+ ('Misinformation Detection Project',5,'category','election fraud'),
+ ('Misinformation Detection Project',6,'misinformation_flag','false'),
+ ('Misinformation Detection Project',6,'confidence_score','0.85'),
+ ('Misinformation Detection Project',11,'misinformation_flag','false'),
+ ('Misinformation Detection Project',11,'confidence_score','0.78'),
+ ('Misinformation Detection Project',15,'misinformation_flag','true'),
+ ('Misinformation Detection Project',15,'confidence_score','0.74'),
+ ('Misinformation Detection Project',15,'category','conspiracy'),
+ ('Misinformation Detection Project',17,'misinformation_flag','false'),
+ ('Misinformation Detection Project',17,'confidence_score','0.92');
+`;
+
+let db;
+
+function esc(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+
+function renderTable(res){
+  if(!res.length) return '<p class="text-muted">No rows.</p>';
+  const {columns, values} = res[0];
+  let h='<div class="table-responsive"><table class="table table-striped table-sm"><thead><tr>';
+  columns.forEach(c=>h+='<th>'+esc(c)+'</th>');
+  h+='</tr></thead><tbody>';
+  values.forEach(r=>{h+='<tr>';r.forEach(v=>h+='<td>'+esc(v)+'</td>');h+='</tr>';});
+  return h+'</tbody></table></div>';
+}
+
+function q(sql,params){return db.exec(sql,params);}
+
+function showPosts(){
+  const plat=document.getElementById('f-platform').value;
+  const user=document.getElementById('f-user').value.trim();
+  let where=[],params=[];
+  if(plat){where.push('p.media_name = ?');params.push(plat);}
+  if(user){where.push('p.username = ?');params.push(user);}
+  const w=where.length?'WHERE '+where.join(' AND '):'';
+  document.getElementById('out-posts').innerHTML=renderTable(q(
+   `SELECT p.post_id AS id, p.username, p.media_name AS platform, p.posted_at,
+           substr(p.content,1,60) AS content, p.likes,
+           IFNULL(GROUP_CONCAT(DISTINCT pp.project_name),'') AS projects
+    FROM Post p LEFT JOIN ProjectPost pp ON p.post_id=pp.post_id ${w}
+    GROUP BY p.post_id ORDER BY p.posted_at DESC`,params));
+}
+
+function showUsers(){
+  document.getElementById('out-users').innerHTML=renderTable(q(
+   `SELECT u.username,u.media_name AS platform,
+           IFNULL(u.first_name,'')||' '||IFNULL(u.last_name,'') AS name,
+           u.age, CASE u.verified WHEN 1 THEN 'Yes' ELSE 'No' END AS verified,
+           IFNULL(p.full_name,'') AS linked_person
+    FROM SocialMediaUser u LEFT JOIN Person p ON u.person_id=p.person_id
+    ORDER BY u.media_name,u.username`));
+}
+
+function showProjects(){
+  document.getElementById('out-projects').innerHTML=renderTable(q(
+   `SELECT pr.project_name,pr.institute_name AS institute,
+           pr.manager_first||' '||pr.manager_last AS manager,
+           IFNULL(pr.start_date,'')||' to '||IFNULL(pr.end_date,'ongoing') AS dates,
+           GROUP_CONCAT(pf.field_name) AS analysis_fields
+    FROM Project pr LEFT JOIN ProjectField pf ON pr.project_name=pf.project_name
+    GROUP BY pr.project_name`));
+}
+
+function showExperiment(){
+  const proj=document.getElementById('e-project').value;
+  const cov=renderTable(q(
+   `SELECT pf.field_name,
+           COUNT(ar.value) AS posts_with_value,
+           (SELECT COUNT(*) FROM ProjectPost WHERE project_name=?) AS total_posts,
+           ROUND(100.0*COUNT(ar.value)/(SELECT COUNT(*) FROM ProjectPost WHERE project_name=?),1) AS pct_coverage
+    FROM ProjectField pf
+    LEFT JOIN AnalysisResult ar ON ar.project_name=pf.project_name AND ar.field_name=pf.field_name
+    WHERE pf.project_name=? GROUP BY pf.field_name`,[proj,proj,proj]));
+  const rows=renderTable(q(
+   `SELECT pp.post_id,substr(p.content,1,50) AS preview,
+           IFNULL(ar.field_name,'—') AS field,IFNULL(ar.value,'—') AS value
+    FROM ProjectPost pp JOIN Post p ON pp.post_id=p.post_id
+    LEFT JOIN AnalysisResult ar ON ar.project_name=pp.project_name AND ar.post_id=pp.post_id
+    WHERE pp.project_name=? ORDER BY pp.post_id`,[proj]));
+  document.getElementById('out-exp').innerHTML=
+   '<h6>Field coverage (partial results supported)</h6>'+cov+'<h6>Per-post results</h6>'+rows;
+}
+
+function runSql(){
+  const sql=document.getElementById('sqlbox').value;
+  try{
+    if(!/^\s*select/i.test(sql)){throw new Error('Demo accepts SELECT statements only.');}
+    document.getElementById('out-sql').innerHTML=renderTable(q(sql));
+  }catch(e){
+    document.getElementById('out-sql').innerHTML='<div class="alert alert-danger">'+esc(e.message)+'</div>';
+  }
+}
+
+initSqlJs({locateFile:f=>'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/'+f}).then(SQL=>{
+  db=new SQL.Database();
+  db.run(SCHEMA); db.run(SEED);
+  q('SELECT name FROM SocialMedia ORDER BY name')[0].values.forEach(r=>{
+    document.getElementById('f-platform').insertAdjacentHTML('beforeend','<option>'+esc(r[0])+'</option>');});
+  q('SELECT project_name FROM Project')[0].values.forEach(r=>{
+    document.getElementById('e-project').insertAdjacentHTML('beforeend','<option>'+esc(r[0])+'</option>');});
+  document.getElementById('loading').classList.add('d-none');
+  document.getElementById('pane-posts').classList.remove('d-none');
+  showPosts(); showUsers(); showProjects(); showExperiment();
+});
+
+document.getElementById('tabs').addEventListener('click',e=>{
+  if(!e.target.dataset.t)return; e.preventDefault();
+  document.querySelectorAll('#tabs .nav-link').forEach(n=>n.classList.remove('active'));
+  e.target.classList.add('active');
+  document.querySelectorAll('.pane').forEach(p=>p.classList.add('d-none'));
+  document.getElementById('pane-'+e.target.dataset.t).classList.remove('d-none');
+});
+document.getElementById('f-go').addEventListener('click',showPosts);
+document.getElementById('e-go').addEventListener('click',showExperiment);
+document.getElementById('sql-go').addEventListener('click',runSql);
+</script>
+</body>
+</html>
