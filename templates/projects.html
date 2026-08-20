@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Projects</h2>
+<div class="card mb-4"><div class="card-body">
+<form method="post" class="row g-3">
+  <div class="col-md-4"><label class="form-label">Project name</label>
+    <input class="form-control" name="project_name" required></div>
+  <div class="col-md-4"><label class="form-label">Institute</label>
+    <select class="form-select" name="institute_name" required>
+      {% for i in institutes %}<option>{{ i.name }}</option>{% endfor %}
+    </select></div>
+  <div class="col-md-2"><label class="form-label">Manager first</label>
+    <input class="form-control" name="manager_first"></div>
+  <div class="col-md-2"><label class="form-label">Manager last</label>
+    <input class="form-control" name="manager_last"></div>
+  <div class="col-md-3"><label class="form-label">Start date</label>
+    <input class="form-control" type="date" name="start_date"></div>
+  <div class="col-md-3"><label class="form-label">End date</label>
+    <input class="form-control" type="date" name="end_date"></div>
+  <div class="col-md-6"><label class="form-label">Analysis fields (comma-separated)</label>
+    <input class="form-control" name="fields" placeholder="sentiment, political_leaning"></div>
+  <div class="col-12"><button class="btn btn-primary">Add project</button></div>
+</form>
+</div></div>
+<table class="table table-striped table-sm">
+<thead><tr><th>Project</th><th>Institute</th><th>Manager</th><th>Dates</th><th>Fields</th></tr></thead>
+<tbody>
+{% for p in projects %}
+<tr><td>{{ p.project_name }}</td><td>{{ p.institute_name }}</td>
+<td>{{ p.manager_first or '' }} {{ p.manager_last or '' }}</td>
+<td>{{ p.start_date or '' }} to {{ p.end_date or '' }}</td>
+<td>{{ p.fields or '' }}</td></tr>
+{% endfor %}
+</tbody></table>
+{% endblock %}

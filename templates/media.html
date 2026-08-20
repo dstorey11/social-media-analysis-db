@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Social Media Platforms</h2>
+<div class="row"><div class="col-md-5">
+<div class="card mb-3"><div class="card-body">
+<form method="post">
+  <div class="mb-3"><label class="form-label">Platform name</label>
+    <input class="form-control" name="name" required></div>
+  <button class="btn btn-primary">Add platform</button>
+</form>
+</div></div></div>
+<div class="col-md-7">
+<table class="table table-striped"><thead><tr><th>Name</th></tr></thead>
+<tbody>{% for p in platforms %}<tr><td>{{ p.name }}</td></tr>{% endfor %}</tbody></table>
+</div></div>
+{% endblock %}

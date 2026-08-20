@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Posts</h2>
+<div class="card mb-4"><div class="card-body">
+<form method="post" class="row g-3">
+  <div class="col-md-4"><label class="form-label">User (platform)</label>
+    <select class="form-select" name="user_combo" id="user_combo" required
+      onchange="const v=this.value.split('|');document.getElementById('username').value=v[0];document.getElementById('media_name').value=v[1];">
+      <option value="">Select...</option>
+      {% for u in users %}<option value="{{ u.username }}|{{ u.media_name }}">{{ u.username }} ({{ u.media_name }})</option>{% endfor %}
+    </select>
+    <input type="hidden" name="username" id="username">
+    <input type="hidden" name="media_name" id="media_name"></div>
+  <div class="col-md-4"><label class="form-label">Posted at</label>
+    <input class="form-control" type="datetime-local" name="posted_at" required></div>
+  <div class="col-md-2"><label class="form-label">Likes</label>
+    <input class="form-control" type="number" min="0" name="likes" value="0"></div>
+  <div class="col-md-2"><label class="form-label">Dislikes</label>
+    <input class="form-control" type="number" min="0" name="dislikes" value="0"></div>
+  <div class="col-12"><label class="form-label">Content</label>
+    <textarea class="form-control" name="content" rows="3" required></textarea></div>
+  <div class="col-md-3"><label class="form-label">City</label>
+    <input class="form-control" name="city"></div>
+  <div class="col-md-3"><label class="form-label">State</label>
+    <input class="form-control" name="state"></div>
+  <div class="col-md-3"><label class="form-label">Country</label>
+    <input class="form-control" name="country"></div>
+  <div class="col-md-3 form-check mt-4 ms-3">
+    <input class="form-check-input" type="checkbox" name="has_multimedia" id="mm">
+    <label class="form-check-label" for="mm">Contains multimedia (URL)</label></div>
+  <div class="col-12"><button class="btn btn-primary">Add post</button></div>
+</form>
+</div></div>
+<h5>Recent posts</h5>
+<table class="table table-striped table-sm">
+<thead><tr><th>ID</th><th>User</th><th>Platform</th><th>Posted</th><th>Content</th><th>Likes</th></tr></thead>
+<tbody>
+{% for p in posts %}
+<tr><td>{{ p.post_id }}</td><td>{{ p.username }}</td><td>{{ p.media_name }}</td>
+<td>{{ p.posted_at }}</td><td>{{ p.content[:80] }}</td><td>{{ p.likes }}</td></tr>
+{% endfor %}
+</tbody></table>
+{% endblock %}

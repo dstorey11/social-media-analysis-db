@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Combined Query</h2>
+<p class="text-muted">Posts matching criteria, with every analysis result attached to them across all projects.</p>
+<div class="card mb-4"><div class="card-body">
+<form method="post" class="row g-3">
+  <div class="col-md-3"><label class="form-label">Platform</label>
+    <select class="form-select" name="media_name">
+      <option value="">Any</option>
+      {% for p in platforms %}<option>{{ p.name }}</option>{% endfor %}
+    </select></div>
+  <div class="col-md-3"><label class="form-label">From</label>
+    <input class="form-control" type="datetime-local" name="start"></div>
+  <div class="col-md-3"><label class="form-label">To</label>
+    <input class="form-control" type="datetime-local" name="end"></div>
+  <div class="col-md-3"><label class="form-label">Username</label>
+    <input class="form-control" name="username"></div>
+  <div class="col-12"><button class="btn btn-primary">Search</button></div>
+</form>
+</div></div>
+{% if rows is not none %}
+<h5>{{ rows|length }} row(s)</h5>
+<table class="table table-striped table-sm">
+<thead><tr><th>Post</th><th>User</th><th>Platform</th><th>Posted</th><th>Preview</th><th>Project</th><th>Field</th><th>Value</th></tr></thead>
+<tbody>
+{% for r in rows %}
+<tr><td>#{{ r.post_id }}</td><td>{{ r.username }}</td><td>{{ r.media_name }}</td>
+<td>{{ r.posted_at }}</td><td>{{ r.preview }}</td>
+<td>{{ r.project_name or '—' }}</td><td>{{ r.field_name or '—' }}</td><td>{{ r.value or '—' }}</td></tr>
+{% endfor %}
+</tbody></table>
+{% endif %}
+{% endblock %}

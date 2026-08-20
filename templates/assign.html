@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Assign Posts to Projects</h2>
+<div class="card mb-4"><div class="card-body">
+<form method="post" class="row g-3">
+  <div class="col-md-5"><label class="form-label">Project</label>
+    <select class="form-select" name="project_name" required>
+      {% for p in projects %}<option>{{ p.project_name }}</option>{% endfor %}
+    </select></div>
+  <div class="col-md-5"><label class="form-label">Post</label>
+    <select class="form-select" name="post_id" required>
+      {% for p in posts %}<option value="{{ p.post_id }}">#{{ p.post_id }} — {{ p.username }}@{{ p.media_name }}: {{ p.preview }}</option>{% endfor %}
+    </select></div>
+  <div class="col-md-2 d-flex align-items-end">
+    <button class="btn btn-primary w-100">Assign</button></div>
+</form>
+</div></div>
+<h5>Current assignments</h5>
+<table class="table table-striped table-sm">
+<thead><tr><th>Project</th><th>Post</th><th>Preview</th></tr></thead>
+<tbody>
+{% for a in assigned %}
+<tr><td>{{ a.project_name }}</td><td>#{{ a.post_id }}</td><td>{{ a.preview }}</td></tr>
+{% endfor %}
+</tbody></table>
+{% endblock %}
